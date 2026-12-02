@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 app = ["streamlit>=1.40,<2"]
-dev = ["ruff>=0.9,<1"]
+dev = ["pre-commit>=4,<5", "ruff==0.17.6"]
 notebooks = [
     "jupyterlab>=4,<5",
     "pandas>=2.2,<3",
