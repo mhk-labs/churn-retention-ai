@@ -2,7 +2,13 @@
 
 import hashlib
 import importlib.util
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 try:
     import pandas as pd
@@ -18,6 +24,7 @@ if HAS_MODEL:
         probability_metrics,
         split_customers,
     )
+    from churn_retention.compare_features import TRANSACTION_COLUMNS, compare_feature_sets
     from churn_retention.features import FEATURE_COLUMNS
 
 
@@ -83,6 +90,47 @@ class BaselineTests(unittest.TestCase):
             all_ids.extend(ids)
         self.assertEqual(len(all_ids), len(set(all_ids)))
         self.assertEqual(set(all_ids), set(y.index))
+
+    def test_comparison_uses_identical_training_and_validation_customers(self):
+        X, y = prepare_sample(*self.sample())
+        splits = split_customers(y)
+        with patch("churn_retention.compare_features.score_model") as score:
+            report = compare_feature_sets(X, y)
+        self.assertEqual(score.call_count, 2)
+        for call, columns in zip(score.call_args_list, (TRANSACTION_COLUMNS, FEATURE_COLUMNS)):
+            train, validation, train_labels, validation_labels, used_columns = call.args
+            self.assertTrue(train.index.equals(splits["train"]))
+            self.assertTrue(validation.index.equals(splits["validation"]))
+            self.assertTrue(train.index.equals(train_labels.index))
+            self.assertTrue(validation.index.equals(validation_labels.index))
+            self.assertFalse(validation.index.isin(splits["test"]).any())
+            self.assertEqual(used_columns, columns)
+        self.assertEqual(report["validation_customers"], 20)
+
+    def test_comparison_cli_detects_synthetic_listening_signal(self):
+        features, labels, metadata = self.sample()
+        for name in TRANSACTION_COLUMNS:
+            if name in NUMERIC:
+                features[name] = 0.0
+        truth = labels.set_index("customer_id")["is_churn"]
+        # Deliberately create a strong fictional signal just to exercise the comparison.
+        features["recorded_minutes_28d"] = features["customer_id"].map(truth) * 100.0
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            features.to_csv(path / "customer_features.csv", index=False)
+            labels.to_csv(path / "supplied_labels_sample.csv", index=False)
+            (path / "feature_metadata.json").write_text(json.dumps(metadata))
+            result = subprocess.run(
+                [sys.executable, "-m", "churn_retention.compare_features", "--data-dir", directory],
+                check=True, capture_output=True, text=True,
+            )
+        report = json.loads(result.stdout)
+        self.assertEqual(report["training_customers"], 60)
+        self.assertEqual(report["validation_customers"], 20)
+        scores = report["scores"]
+        self.assertAlmostEqual(scores["transactions_only"]["roc_auc"], 0.5)
+        self.assertGreater(scores["transactions_and_listening"]["roc_auc"], 0.5)
+        self.assertNotIn("synthetic-", result.stdout)
 
     def test_model_handles_missing_values_and_unseen_categories_without_refitting(self):
         X, y = prepare_sample(*self.sample())

@@ -210,8 +210,15 @@ same month. Some supplied labels cannot be rebuilt with the available history.
 Forward evaluation needs a later labelled cohort with observed outcomes and a fit
 date after the earlier training labels mature. `train.csv` is an earlier cohort.
 
-Next, compare renewal-only features with the listening additions on validation.
-Keep the test split fixed and reserve it for reporting. Verify source availability
+**Does listening add predictive value?** After running notebook 03, run
+`python -m churn_retention.compare_features` (requires the `model` extra).
+It uses the same seeded train/validation split as notebook 05 and compares
+transaction history alone with all 15 features against the training churn rate.
+It prints aggregate validation metrics only: lower log loss and higher average
+precision and ROC AUC are better. The final test split is not scored. This is a
+same-month comparison, not evidence of lift in a later month.
+
+Verify source availability
 before adding the extra pre-March events in `transactions_v2.csv`. Then consider
 LightGBM and explanations. SHAP is not causal evidence; simulated value is not
 observed revenue saved.

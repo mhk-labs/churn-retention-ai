@@ -82,17 +82,19 @@ def split_customers(outcomes, seed=SPLIT_SEED):
     return {"train": train.index, "validation": validation.index, "test": test.index}
 
 
-def logistic_baseline():
-    """Build an unfitted baseline; fit imputation, scaling and encoding on train only."""
+def logistic_baseline(columns=FEATURE_COLUMNS):
+    """Build an unfitted baseline for the requested predictor columns."""
+    numeric = [name for name in NUMERIC if name in columns]
+    categorical = [name for name in CATEGORICAL if name in columns]
     preprocess = ColumnTransformer([
         ("numeric", make_pipeline(
             SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True),
             StandardScaler(),
-        ), NUMERIC),
+        ), numeric),
         ("categorical", make_pipeline(
             SimpleImputer(strategy="constant", fill_value="Missing"),
             OneHotEncoder(handle_unknown="ignore"),
-        ), CATEGORICAL),
+        ), categorical),
     ])
     return make_pipeline(preprocess, LogisticRegression(C=1.0, max_iter=1000))
 
