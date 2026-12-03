@@ -236,6 +236,12 @@ python -m churn_retention.demo
 python -m ruff check .
 ```
 
+**Before your first local commit in each clone:** with the dev dependencies
+installed, run `python -m pre_commit install` once. Ruff then checks the
+repository (Python and notebook code) before every local commit, even if the
+commit only changes docs. Fix any reported errors and retry; the hook does not
+rewrite files. GitHub Actions also runs Ruff on pushes and pull requests.
+
 Tests cover temporal summaries, synthetic demo records and safe upload preparation.
 The app test runs when Streamlit is installed. Never commit datasets, customer
 outputs, credentials or models. Clear notebook outputs before committing. Keep
